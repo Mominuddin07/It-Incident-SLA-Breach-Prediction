@@ -85,6 +85,72 @@ FastAPI and drawn in plain SVG, with no front-end framework and no CDN. It has f
 Every chart has hover tooltips and a "View as table" option, and the page supports
 light and dark mode.
 
+### Overview — the health of the service desk
+
+![Overview tab](docs/screenshots/web_overview.png)
+
+The headline numbers: **24,918 incidents**, **63.4% met their SLA** (36.6% breached),
+a **median resolution of 22.1 hours**, and **45.6% reassigned** to another team at
+least once. Weekly volume is steady at about 2,000 tickets, while weekly SLA compliance
+starts very low in early March and recovers to about 80% by late May. The priority
+chart shows the most striking finding: **Critical (98.2%) and High (99.5%) tickets
+almost always breach**, while Low tickets breach only 15.9% of the time. The tightest
+targets are the ones being missed.
+
+### Resolution — where the time goes
+
+![Resolution tab](docs/screenshots/web_resolution.png)
+
+Resolution time has a long tail: the median is 22.1 h but the mean is 178.2 h, and
+22.9% of tickets take more than a week. Tickets that change hands take far longer
+(1 h with no reassignment, 292 h with five or more; Spearman ρ = 0.53). This is a
+correlation, not proof of cause, and because the reassignment count is only known
+afterwards, the creation-time model does not use it. The slowest category has a median
+of 405 h. The heatmap shows tickets arrive mostly on weekday mornings, 08:00–11:00.
+
+### SLA — who misses deadlines, and when
+
+![SLA tab](docs/screenshots/web_sla.png)
+
+15,803 tickets met their SLA and 9,115 missed it. The monthly breach rate fell from
+**60% in March to about 23% in April and May**. Because the process changed over time,
+the models are trained on earlier tickets and tested on later ones. The worst
+assignment groups breach 83–86% of their tickets, and the worst categories 61–74%,
+which shows where a manager should look first.
+
+### Predictive — how good the model is on unseen tickets
+
+![Predictive tab](docs/screenshots/web_predictive.png)
+
+Every ticket here (4,985, opened on or after 2016-05-11) was held out from training.
+The risk bands work: tickets the model calls **low risk breached 3.6%** of the time,
+**medium 13.2%** and **high 34.1%**, against a 23% average. The model comparison is
+honest. XGBoost was **selected on a validation slice before the test set was scored**
+(test ROC-AUC 0.747). Random forest scored higher on test (0.791), but switching to it
+after seeing test scores would be tuning on the test set. The table lists the 15
+highest-risk tickets and whether they actually breached; 14 of 15 did.
+
+### Score a ticket — live prediction
+
+![Score a ticket tab](docs/screenshots/web_score_ticket.png)
+
+Enter the details known when a ticket is opened (priority, impact, urgency, channel,
+category, team, location and time), and the API returns the breach probability, a risk
+band and an estimated resolution time. In this example a moderate-priority ticket gets
+an **11.6% breach probability (low risk)** and an estimate of about 5 hours. Tickets
+above the 29% threshold are flagged high risk, so they can be routed to senior staff
+early.
+
+### Running in Docker with PostgreSQL
+
+![Docker Compose stack](docs/screenshots/docker_compose.png)
+
+`docker compose up` starts three containers: **db** (PostgreSQL 16), **pipeline**
+(runs every step once) and **api** (the dashboard; port 8000 by default, set to 8002 here with `API_PORT`). The logs show the
+whole pipeline: 141,712 events ingested with 0 duplicates, the data-quality check
+passing, the star-schema tables loaded into PostgreSQL, features built, and every model
+trained and scored, with the same metrics as the local run.
+
 ## Power BI dashboard
 
 The same analysis is built as a four-page Power BI report (Overview, Resolution, SLA,
