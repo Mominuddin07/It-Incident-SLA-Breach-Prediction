@@ -1,0 +1,36 @@
+{
+  "n_events": 141712,
+  "n_incidents": 24918,
+  "schema_valid": true,
+  "schema_failures": [],
+  "missing_pct": {
+    "caused_by": 99.98,
+    "vendor": 99.83,
+    "cmdb_ci": 99.69,
+    "rfc": 99.3,
+    "problem_id": 98.38,
+    "sys_created_by": 37.45,
+    "sys_created_at": 37.45,
+    "u_symptom": 23.26,
+    "assigned_to": 19.4,
+    "assignment_group": 10.03,
+    "opened_by": 3.41,
+    "resolved_at": 2.22,
+    "closed_code": 0.5,
+    "resolved_by": 0.16,
+    "subcategory": 0.08,
+    "category": 0.06,
+    "location": 0.05,
+    "caller_id": 0.02
+  },
+  "duplicate_events": 0,
+  "resolved_before_opened": 0,
+  "closed_before_opened": 0,
+  "incidents_without_resolution": 1556,
+  "resolution_hours_outliers": 234,
+  "resolution_hours_p99": 2843.4006666666587,
+  "notes": [
+    "resolved_at / closed_at are populated on every event of an incident, including the initial 'New' event. They describe the final outcome, so they are excluded from all model features (leakage).",
+    "made_sla starts True on every incident and flips to False once the SLA is breached; the label is taken from the final event."
+  ]
+}

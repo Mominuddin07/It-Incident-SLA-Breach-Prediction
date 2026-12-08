@@ -1,0 +1,5 @@
+Metadata-Version: 2.4
+Name: incidentiq
+Version: 1.0.0
+Summary: IT incident analytics and SLA-risk prediction on a real ServiceNow event log
+Requires-Python: >=3.11

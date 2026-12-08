@@ -1,0 +1,49 @@
+# docker compose up --build
+#   1. postgres starts
+#   2. pipeline downloads the dataset, validates, loads Postgres, trains models
+#   3. api serves on http://localhost:8000/docs once the pipeline has finished
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: incidentiq
+      POSTGRES_PASSWORD: incidentiq        # local development only
+      POSTGRES_DB: incidentiq
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U incidentiq"]
+      interval: 5s
+      retries: 10
+
+  pipeline:
+    build: .
+    command: ["python", "-m", "incidentiq.pipeline"]
+    healthcheck:
+      disable: true          # batch job: the image's HTTP health check is for the api
+    environment: &env
+      DATABASE_URL: postgresql+psycopg2://incidentiq:incidentiq@db:5432/incidentiq
+    volumes: &vols
+      # Named volumes: the container's data, models and reports stay inside Docker
+      # and never overwrite the local working copy.
+      - iq_data:/app/data
+      - iq_reports:/app/reports
+      - iq_artifacts:/app/artifacts
+      - iq_dashboard:/app/dashboard
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    build: .
+    environment: *env
+    volumes: *vols
+    ports: ["${API_PORT:-8000}:8000"]   # API_PORT=8001 docker compose up if 8000 is busy
+    depends_on:
+      pipeline: {condition: service_completed_successfully}
+
+volumes:
+  pgdata:
+  iq_data:
+  iq_reports:
+  iq_artifacts:
+  iq_dashboard:

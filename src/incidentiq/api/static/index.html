@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IncidentIQ — IT Incident Analytics</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --surface-2: #f3f2ef;
+  --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --series: #2a78d6; --series-wash: rgba(42,120,214,0.10);
+  --good: #0ca30c; --good-text: #006300; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
+  --seq-0: #f3f2ef; --seq-1: #cde2fb; --seq-2: #9ec5f4; --seq-3: #6da7ec; --seq-4: #3987e5; --seq-5: #256abf; --seq-6: #184f95; --seq-7: #0d366b;
+  --accent: #2a78d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232321;
+    --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --series: #3987e5; --series-wash: rgba(57,135,229,0.14);
+    --good-text: #0ca30c;
+    --seq-0: #232321; --seq-1: #104281; --seq-2: #184f95; --seq-3: #1c5cab; --seq-4: #256abf; --seq-5: #3987e5; --seq-6: #6da7ec; --seq-7: #b7d3f6;
+    --accent: #3987e5;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232321;
+  --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+  --series: #3987e5; --series-wash: rgba(57,135,229,0.14);
+  --good-text: #0ca30c;
+  --seq-0: #232321; --seq-1: #104281; --seq-2: #184f95; --seq-3: #1c5cab; --seq-4: #256abf; --seq-5: #3987e5; --seq-6: #6da7ec; --seq-7: #b7d3f6;
+  --accent: #3987e5;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+.bar { max-width: 1240px; margin: 0 auto; padding: 14px 24px 0; }
+.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.brand h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+.brand p { margin: 0; color: var(--ink-2); font-size: 13px; }
+.brand .spacer { flex: 1; }
+.theme { background: none; border: 1px solid var(--border); color: var(--ink-2); border-radius: 8px;
+  padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+nav { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; }
+nav button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ink-2);
+  font: inherit; font-weight: 550; padding: 8px 12px 10px; cursor: pointer; white-space: nowrap; }
+nav button:hover { color: var(--ink); }
+nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 48px; }
+section[hidden] { display: none; }
+.lede { color: var(--ink-2); margin: 0 0 16px; max-width: 760px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.tile .label { color: var(--ink-2); font-size: 12.5px; }
+.tile .value { font-size: 26px; font-weight: 620; margin-top: 2px; letter-spacing: -0.01em; }
+.tile .note { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid .wide { grid-column: 1 / -1; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px 12px; min-width: 0; }
+.card h2 { font-size: 14.5px; margin: 0; font-weight: 620; }
+.card .sub { color: var(--ink-2); font-size: 12.5px; margin: 2px 0 10px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; overflow: visible; }
+.chart text { font: 11.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink-2); }
+.chart .tick { fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart .val { fill: var(--ink); font-weight: 560; }
+.chart .hit { fill: transparent; cursor: default; }
+.chart .mark { transition: opacity .12s; }
+.chart.hovering .mark { opacity: .45; }
+.chart.hovering .mark.on { opacity: 1; }
+details { margin-top: 8px; border-top: 1px solid var(--grid); padding-top: 6px; }
+summary { color: var(--muted); font-size: 12px; cursor: pointer; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+th { color: var(--ink-2); font-weight: 560; }
+td.n, th.n { text-align: right; }
+tr.sel td { font-weight: 620; }
+.note-box { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; color: var(--ink-2); font-size: 12.5px; margin-top: 10px; }
+#tip { position: fixed; pointer-events: none; z-index: 20; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); opacity: 0; transition: opacity .08s; max-width: 260px; }
+#tip b { font-weight: 620; }
+#tip .k { color: var(--ink-2); }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px;
+  padding: 3px 10px 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink); }
+.badge i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.seg { display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden; margin: 8px 0 6px; }
+.seg div { height: 100%; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+form.score { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 14px; }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
+label.f select, label.f input { font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--axis); border-radius: 8px; padding: 7px 9px; }
+.actions { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; }
+.btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 9px 16px;
+  font: inherit; font-weight: 600; cursor: pointer; }
+.btn.ghost { background: none; color: var(--ink-2); border: 1px solid var(--axis); }
+.result { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
+.meter { height: 10px; border-radius: 5px; background: var(--seq-1); position: relative; margin: 10px 0 4px; }
+.meter .fill { height: 100%; border-radius: 5px; }
+.meter .thr { position: absolute; top: -4px; width: 2px; height: 18px; background: var(--ink); }
+.err { color: var(--critical); font-size: 13px; }
+footer { color: var(--muted); font-size: 12px; text-align: center; padding: 0 24px 32px; }
+footer a { color: var(--ink-2); }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <h1>IncidentIQ</h1>
+      <p id="subtitle">IT incident analytics &amp; SLA-risk prediction</p>
+      <span class="spacer"></span>
+      <button class="theme" id="theme" type="button" aria-label="Toggle dark mode">Theme</button>
+    </div>
+    <nav role="tablist">
+      <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button role="tab" data-tab="resolution" aria-selected="false">Resolution</button>
+      <button role="tab" data-tab="sla" aria-selected="false">SLA</button>
+      <button role="tab" data-tab="predictive" aria-selected="false">Predictive</button>
+      <button role="tab" data-tab="score" aria-selected="false">Score a ticket</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section id="overview">
+    <p class="lede">Operational health of an IT service desk, from a real anonymized ServiceNow
+      event log (UCI). Every number is computed live from the analytics database.</p>
+    <div class="tiles" id="ov-tiles"></div>
+    <div class="grid">
+      <div class="card"><h2>Incidents opened per week</h2><p class="sub">Mar – May 2016 (98.9% of all tickets)</p><div class="chart" id="ov-weekly"></div></div>
+      <div class="card"><h2>SLA compliance per week</h2><p class="sub">% of incidents opened that week that met SLA</p><div class="chart" id="ov-compliance"></div></div>
+      <div class="card"><h2>SLA breach rate by priority</h2><p class="sub">The tightest targets are the ones being missed</p><div class="chart" id="ov-priority"></div></div>
+      <div class="card"><h2>Top 10 categories by volume</h2><p class="sub">Incidents per category</p><div class="chart" id="ov-cats"></div></div>
+    </div>
+  </section>
+
+  <section id="resolution" hidden>
+    <p class="lede">How long incidents take to resolve, and what goes with slow resolution.</p>
+    <div class="tiles" id="rs-tiles"></div>
+    <div class="grid">
+      <div class="card"><h2>Median resolution time by reassignments</h2><p class="sub" id="rs-reassign-sub">Hours, by how many times the ticket changed hands</p><div class="chart" id="rs-reassign"></div>
+        <div class="note-box">Correlation, not causation: hard tickets may be both reassigned more and slower to fix. Reassignment count is only known afterwards, so the creation-time model doesn't use it.</div></div>
+      <div class="card"><h2>Slowest categories</h2><p class="sub">Median resolution hours · categories with ≥ 200 incidents</p><div class="chart" id="rs-cats"></div></div>
+      <div class="card wide"><h2>When incidents arrive</h2><p class="sub">Incidents opened by weekday and hour</p><div class="chart" id="rs-heat"></div></div>
+    </div>
+  </section>
+
+  <section id="sla" hidden>
+    <p class="lede">Where and when the service desk misses its SLA targets.</p>
+    <div class="card" style="margin-bottom:16px"><h2>SLA met vs missed</h2><p class="sub" id="sla-split-sub"></p><div id="sla-split"></div></div>
+    <div class="grid">
+      <div class="card"><h2>SLA breach rate by month opened</h2><p class="sub">Months with ≥ 100 incidents</p><div class="chart" id="sla-month"></div>
+        <div class="note-box">The breach rate fell from about 60% in March to about 23% in April and May. The models are trained on earlier tickets and tested on later ones for exactly this reason.</div></div>
+      <div class="card"><h2>Assignment groups with the highest breach rate</h2><p class="sub">Groups with ≥ 100 incidents</p><div class="chart" id="sla-groups"></div></div>
+      <div class="card wide"><h2>Breach rate by category</h2><p class="sub">Categories with ≥ 200 incidents, highest first</p><div class="chart" id="sla-cats"></div></div>
+    </div>
+  </section>
+
+  <section id="predictive" hidden>
+    <p class="lede" id="pr-lede">Out-of-sample predictions: the models never saw these tickets during training.</p>
+    <div class="tiles" id="pr-tiles"></div>
+    <div class="grid">
+      <div class="card"><h2>Actual breach rate by predicted risk band</h2><p class="sub" id="pr-bands-sub"></p><div class="chart" id="pr-bands"></div></div>
+      <div class="card"><h2>Model comparison</h2><p class="sub">SLA breach at ticket creation · test period · selected on validation data</p><div id="pr-models"></div>
+        <div class="note-box">The selected model is chosen on a validation slice before the test set is scored. Random forest did better on test, but switching after seeing test scores would be tuning on the test set.</div></div>
+      <div class="card wide"><h2>Highest-risk tickets in the test period</h2><p class="sub">Top 15 by predicted breach probability, with what actually happened</p><div id="pr-top"></div></div>
+    </div>
+  </section>
+
+  <section id="score" hidden>
+    <p class="lede">Score a new ticket the moment it's opened. Only information available at intake is used.</p>
+    <div class="card">
+      <form class="score" id="score-form">
+        <label class="f">Priority<select name="priority"><option value="1">1 – Critical</option><option value="2">2 – High</option><option value="3" selected>3 – Moderate</option><option value="4">4 – Low</option></select></label>
+        <label class="f">Impact<select name="impact"><option value="1">1 – High</option><option value="2" selected>2 – Medium</option><option value="3">3 – Low</option></select></label>
+        <label class="f">Urgency<select name="urgency"><option value="1">1 – High</option><option value="2" selected>2 – Medium</option><option value="3">3 – Low</option></select></label>
+        <label class="f">Contact channel<select name="contact_type"><option value="phone">Phone</option><option value="self_service">Self service</option><option value="email">Email</option><option value="ivr">IVR</option><option value="direct_opening">Direct opening</option></select></label>
+        <label class="f">Category<select name="category" id="opt-category"></select></label>
+        <label class="f">Subcategory<select name="subcategory" id="opt-subcategory"></select></label>
+        <label class="f">Assignment group<select name="initial_assignment_group" id="opt-initial_assignment_group"></select></label>
+        <label class="f">Location<select name="location" id="opt-location"></select></label>
+        <label class="f">Weekday opened<select name="open_weekday"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2" selected>Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label>
+        <label class="f">Hour opened<input name="open_hour" type="number" min="0" max="23" value="10"></label>
+        <div class="actions"><button class="btn" type="submit">Predict</button><button class="btn ghost" type="button" id="score-now">Use current time</button><span class="err" id="score-err"></span></div>
+      </form>
+      <div class="result" id="score-result"></div>
+    </div>
+  </section>
+</main>
+<footer>Data: Amaral, Fantinato &amp; Peres (2018), <em>Incident management process enriched event log</em>, UCI ML Repository, CC BY 4.0 ·
+  <a href="/docs">API docs</a></footer>
+<div id="tip" role="tooltip"></div>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const fmt = (v, d = 0) => v == null ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+const compact = v => Math.abs(v) >= 10000 ? (v / 1000).toLocaleString(undefined, { maximumFractionDigits: 0 }) + "K" : v.toLocaleString();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/* ---------- tooltip ---------- */
+const tip = $("#tip");
+function showTip(e, html) {
+  tip.innerHTML = html; tip.style.opacity = 1;
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.style.opacity = 0; }
+
+/* ---------- svg helpers ---------- */
+function svg(el, w, h) {
+  el.innerHTML = "";
+  const s = document.createElementNS(NS, "svg");
+  s.setAttribute("width", w); s.setAttribute("height", h); s.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  s.setAttribute("role", "img");
+  el.appendChild(s); return s;
+}
+function add(parent, tag, attrs = {}, text) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  parent.appendChild(n); return n;
+}
+// Bar with a 4px rounded data-end and a square baseline.
+function barPath(x, y, w, h, dir) {
+  const r = Math.min(4, dir === "h" ? w / 2 : h / 2, dir === "h" ? h / 2 : w / 2);
+  if (dir === "h") {  // grows right from x
+    if (w <= 0) return "";
+    return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+  }
+  if (h <= 0) return "";  // grows up from y+h
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function niceMax(v) {
+  if (v <= 0) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+}
+// Number of gridline intervals that gives round tick values (e.g. 2,500 -> 5 x 500).
+function tickCount(max) {
+  for (const n of [4, 5, 2]) {
+    const step = max / n, m = step / Math.pow(10, Math.floor(Math.log10(step)));
+    if ([1, 2, 2.5, 5].some(x => Math.abs(m - x) < 1e-9)) return n;
+  }
+  return 4;
+}
+function hover(el, mark, hit, html) {
+  hit.addEventListener("mousemove", e => { el.classList.add("hovering"); mark.classList.add("on"); showTip(e, html); });
+  hit.addEventListener("mouseleave", () => { el.classList.remove("hovering"); mark.classList.remove("on"); hideTip(); });
+}
+function table(el, cols, rows) {
+  const d = document.createElement("details");
+  d.innerHTML = `<summary>View as table</summary><table><thead><tr>${cols.map(c => `<th class="${c.n ? "n" : ""}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${
+    rows.map(r => `<tr>${cols.map(c => `<td class="${c.n ? "n" : ""}">${esc(c.f ? c.f(r[c.key], r) : r[c.key])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  el.appendChild(d);
+}
+
+/* ---------- horizontal bars ---------- */
+function hbars(el, rows, o) {
+  const draw = () => {
+    const W = el.clientWidth || 500, rowH = 28, thick = 16, labW = o.labelWidth || 110, valW = 64;
+    const H = rows.length * rowH + 4, plotW = Math.max(60, W - labW - valW);
+    const max = o.max || niceMax(Math.max(...rows.map(r => r[o.value])));
+    const s = svg(el, W, H);
+    s.setAttribute("aria-label", o.aria || "");
+    rows.forEach((r, i) => {
+      const y = i * rowH + (rowH - thick) / 2, w = Math.max(0, r[o.value] / max * plotW);
+      add(s, "text", { x: labW - 10, y: y + thick / 2 + 4, "text-anchor": "end" }, r[o.label]);
+      const m = add(s, "path", { d: barPath(labW, y, w, thick, "h"), fill: css("--series"), class: "mark" });
+      add(s, "text", { x: labW + w + 6, y: y + thick / 2 + 4, class: "val" }, o.fmt(r[o.value]));
+      const hit = add(s, "rect", { x: 0, y: i * rowH, width: W, height: rowH, class: "hit" });
+      hover(el, m, hit, o.tip(r));
+    });
+    add(s, "line", { x1: labW, x2: labW, y1: 0, y2: H, stroke: css("--axis") });
+  };
+  draw(); resizers.push(draw);
+  if (o.table) table(el.parentElement, o.table, rows);
+}
+
+/* ---------- vertical columns ---------- */
+function columns(el, rows, o) {
+  const draw = () => {
+    const W = el.clientWidth || 500, H = o.height || 220, padL = 40, padB = 26, padT = 18;
+    const plotW = W - padL, plotH = H - padB - padT;
+    const max = o.max || niceMax(Math.max(...rows.map(r => r[o.value])));
+    const band = plotW / rows.length, thick = Math.min(24, band * 0.6);
+    const s = svg(el, W, H);
+    s.setAttribute("aria-label", o.aria || "");
+    const nT = tickCount(max);
+    for (let k = 0; k <= nT; k++) {
+      const v = max * k / nT, y = padT + plotH - plotH * k / nT;
+      add(s, "line", { x1: padL, x2: W, y1: y, y2: y, stroke: k ? css("--grid") : css("--axis") });
+      add(s, "text", { x: padL - 6, y: y + 4, "text-anchor": "end", class: "tick" }, o.tick ? o.tick(v) : compact(v));
+    }
+    if (o.ref != null) {
+      const y = padT + plotH - o.ref / max * plotH;
+      add(s, "line", { x1: padL, x2: W, y1: y, y2: y, stroke: css("--ink-2"), "stroke-width": 1 });
+      add(s, "text", { x: W, y: y - 5, "text-anchor": "end" }, o.refLabel);
+    }
+    const every = Math.ceil(rows.length / Math.max(1, Math.floor(plotW / 54)));
+    rows.forEach((r, i) => {
+      const h = r[o.value] / max * plotH, x = padL + i * band + (band - thick) / 2, y = padT + plotH - h;
+      const m = add(s, "path", { d: barPath(x, y, thick, h, "v"), fill: o.color ? o.color(r) : css("--series"), class: "mark" });
+      if (o.capLabels) add(s, "text", { x: x + thick / 2, y: y - 5, "text-anchor": "middle", class: "val" }, o.fmt(r[o.value]));
+      if (i % every === 0) add(s, "text", { x: x + thick / 2, y: H - 8, "text-anchor": "middle", class: "tick" }, o.xlabel(r));
+      const hit = add(s, "rect", { x: padL + i * band, y: padT, width: band, height: plotH, class: "hit" });
+      hover(el, m, hit, o.tip(r));
+    });
+  };
+  draw(); resizers.push(draw);
+  if (o.table) table(el.parentElement, o.table, rows);
+}
+
+/* ---------- line with crosshair ---------- */
+function line(el, rows, o) {
+  const draw = () => {
+    const W = el.clientWidth || 500, H = o.height || 220, padL = 40, padR = 44, padB = 26, padT = 14;
+    const plotW = W - padL - padR, plotH = H - padB - padT, max = o.max || 100;
+    const s = svg(el, W, H);
+    s.setAttribute("aria-label", o.aria || "");
+    for (let k = 0; k <= 4; k++) {
+      const v = max * k / 4, y = padT + plotH - plotH * k / 4;
+      add(s, "line", { x1: padL, x2: padL + plotW, y1: y, y2: y, stroke: k ? css("--grid") : css("--axis") });
+      add(s, "text", { x: padL - 6, y: y + 4, "text-anchor": "end", class: "tick" }, o.tick(v));
+    }
+    const X = i => padL + (rows.length === 1 ? plotW / 2 : i / (rows.length - 1) * plotW);
+    const Y = v => padT + plotH - v / max * plotH;
+    const pts = rows.map((r, i) => [X(i), Y(r[o.value])]);
+    add(s, "path", { d: `M${pts[0][0]},${padT + plotH}` + pts.map(p => `L${p[0]},${p[1]}`).join("") + `L${pts.at(-1)[0]},${padT + plotH}Z`, fill: css("--series-wash") });
+    add(s, "path", { d: "M" + pts.map(p => p.join(",")).join("L"), fill: "none", stroke: css("--series"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
+    const last = pts.at(-1);
+    add(s, "circle", { cx: last[0], cy: last[1], r: 4, fill: css("--series"), stroke: css("--surface"), "stroke-width": 2 });
+    add(s, "text", { x: last[0] + 8, y: last[1] + 4, class: "val" }, o.fmt(rows.at(-1)[o.value]));
+    const every = Math.ceil(rows.length / Math.max(1, Math.floor(plotW / 60)));
+    rows.forEach((r, i) => { if (i % every === 0) add(s, "text", { x: X(i), y: H - 8, "text-anchor": "middle", class: "tick" }, o.xlabel(r)); });
+    const cross = add(s, "line", { y1: padT, y2: padT + plotH, stroke: css("--axis"), opacity: 0 });
+    const dot = add(s, "circle", { r: 4, fill: css("--series"), stroke: css("--surface"), "stroke-width": 2, opacity: 0 });
+    const hit = add(s, "rect", { x: padL, y: padT, width: plotW, height: plotH, class: "hit" });
+    hit.addEventListener("mousemove", e => {
+      const bx = s.getBoundingClientRect().left;
+      const i = Math.max(0, Math.min(rows.length - 1, Math.round((e.clientX - bx - padL) / plotW * (rows.length - 1))));
+      cross.setAttribute("x1", pts[i][0]); cross.setAttribute("x2", pts[i][0]); cross.setAttribute("opacity", 1);
+      dot.setAttribute("cx", pts[i][0]); dot.setAttribute("cy", pts[i][1]); dot.setAttribute("opacity", 1);
+      showTip(e, o.tip(rows[i]));
+    });
+    hit.addEventListener("mouseleave", () => { cross.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); hideTip(); });
+  };
+  draw(); resizers.push(draw);
+  if (o.table) table(el.parentElement, o.table, rows);
+}
+
+/* ---------- heatmap ---------- */
+function heatmap(el, data) {
+  const draw = () => {
+    const W = el.clientWidth || 800, padL = 40, padB = 22, gap = 2;
+    const cell = Math.max(10, Math.min(34, (W - padL) / 24 - gap)), H = 7 * (cell + gap) + padB + 40;
+    const max = Math.max(...data.counts.flat());
+    const steps = ["--seq-1", "--seq-2", "--seq-3", "--seq-4", "--seq-5", "--seq-6", "--seq-7"].map(css);
+    const colour = v => v === 0 ? css("--seq-0") : steps[Math.min(steps.length - 1, Math.floor(v / max * steps.length))];
+    const s = svg(el, W, H);
+    s.setAttribute("aria-label", "Incidents opened by weekday and hour");
+    data.counts.forEach((row, d) => {
+      add(s, "text", { x: padL - 8, y: d * (cell + gap) + cell / 2 + 4, "text-anchor": "end", class: "tick" }, data.weekdays[d]);
+      row.forEach((v, h) => {
+        const x = padL + h * (cell + gap), y = d * (cell + gap);
+        const m = add(s, "rect", { x, y, width: cell, height: cell, rx: 3, fill: colour(v), class: "mark" });
+        const hit = add(s, "rect", { x: x - 1, y: y - 1, width: cell + gap, height: cell + gap, class: "hit" });
+        hover(el, m, hit, `<b>${data.weekdays[d]} ${String(h).padStart(2, "0")}:00</b><br>${fmt(v)} incidents`);
+      });
+    });
+    for (let h = 0; h < 24; h += 3) add(s, "text", { x: padL + h * (cell + gap) + cell / 2, y: 7 * (cell + gap) + 14, "text-anchor": "middle", class: "tick" }, String(h).padStart(2, "0"));
+    // legend: low -> high
+    const ly = 7 * (cell + gap) + padB + 8;
+    add(s, "text", { x: padL, y: ly + 10, class: "tick" }, "Fewer");
+    steps.forEach((c, i) => add(s, "rect", { x: padL + 44 + i * 20, y: ly, width: 18, height: 12, rx: 2, fill: c }));
+    add(s, "text", { x: padL + 44 + steps.length * 20 + 6, y: ly + 10, class: "tick" }, `More (max ${fmt(max)})`);
+  };
+  draw(); resizers.push(draw);
+  const rows = data.weekdays.map((d, i) => Object.fromEntries([["day", d], ...data.counts[i].map((v, h) => [h, v])]));
+  table(el.parentElement, [{ key: "day", label: "Day" }, ...data.hours.map(h => ({ key: h, label: String(h).padStart(2, "0"), n: true }))], rows);
+}
+
+function tiles(el, items) {
+  el.innerHTML = items.map(t => `<div class="tile"><div class="label">${esc(t.label)}</div><div class="value">${t.value}</div>${t.note ? `<div class="note">${esc(t.note)}</div>` : ""}</div>`).join("");
+}
+
+const resizers = [];
+let resizeTimer;
+addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => resizers.forEach(f => f()), 120); });
+
+const get = async path => { const r = await fetch(path); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); };
+const pct = v => fmt(v, 1) + "%";
+const hrs = v => fmt(v, 1) + " h";
+
+/* ---------- pages ---------- */
+async function loadOverview() {
+  const d = await get("/dashboard/overview"), k = d.kpis;
+  $("#subtitle").textContent = `UCI ServiceNow event log · ${fmt(k.incidents)} incidents · opened ${k.first_opened} to ${k.last_opened}`;
+  tiles($("#ov-tiles"), [
+    { label: "Incidents", value: fmt(k.incidents) },
+    { label: "SLA compliance", value: pct(k.sla_compliance_pct), note: `${pct(100 - k.sla_compliance_pct)} breached` },
+    { label: "Median resolution", value: hrs(k.median_resolution_h) },
+    { label: "Reassigned at least once", value: pct(k.reassigned_pct) },
+    { label: "Reopen rate", value: pct(k.reopen_rate_pct) },
+  ]);
+  const wk = w => new Date(w + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  columns($("#ov-weekly"), d.weekly, {
+    value: "incidents", xlabel: r => wk(r.week), aria: "Incidents opened per week",
+    tip: r => `<b>Week of ${wk(r.week)}</b><br>${fmt(r.incidents)} incidents`,
+    table: [{ key: "week", label: "Week of" }, { key: "incidents", label: "Incidents", n: true, f: v => fmt(v) }],
+  });
+  line($("#ov-compliance"), d.weekly, {
+    value: "sla_compliance_pct", max: 100, tick: v => v + "%", fmt: pct, xlabel: r => wk(r.week), aria: "Weekly SLA compliance",
+    tip: r => `<b>Week of ${wk(r.week)}</b><br><span class="k">SLA met</span> ${pct(r.sla_compliance_pct)}<br><span class="k">Incidents</span> ${fmt(r.incidents)}`,
+    table: [{ key: "week", label: "Week of" }, { key: "sla_compliance_pct", label: "SLA met %", n: true, f: v => fmt(v, 1) }],
+  });
+  hbars($("#ov-priority"), d.priority, {
+    label: "priority", value: "sla_breach_pct", max: 100, fmt: pct, labelWidth: 84, aria: "SLA breach rate by priority",
+    tip: r => `<b>${r.priority}</b><br><span class="k">Breached</span> ${pct(r.sla_breach_pct)}<br><span class="k">Incidents</span> ${fmt(r.incidents)}<br><span class="k">Median resolution</span> ${hrs(r.median_resolution_h)}`,
+    table: [{ key: "priority", label: "Priority" }, { key: "incidents", label: "Incidents", n: true, f: v => fmt(v) }, { key: "sla_breach_pct", label: "Breach %", n: true, f: v => fmt(v, 1) }, { key: "median_resolution_h", label: "Median h", n: true, f: v => fmt(v, 1) }],
+  });
+  hbars($("#ov-cats"), d.top_categories, {
+    label: "category", value: "incidents", fmt: v => fmt(v), aria: "Top categories by volume",
+    tip: r => `<b>${esc(r.category)}</b><br><span class="k">Incidents</span> ${fmt(r.incidents)}<br><span class="k">Breached</span> ${pct(r.sla_breach_pct)}<br><span class="k">Median resolution</span> ${hrs(r.median_resolution_h)}`,
+    table: [{ key: "category", label: "Category" }, { key: "incidents", label: "Incidents", n: true, f: v => fmt(v) }, { key: "sla_breach_pct", label: "Breach %", n: true, f: v => fmt(v, 1) }],
+  });
+}
+
+async function loadResolution() {
+  const d = await get("/dashboard/resolution"), s = d.distribution;
+  tiles($("#rs-tiles"), [
+    { label: "Median resolution", value: hrs(s.median_h) },
+    { label: "Mean resolution", value: hrs(s.mean_h), note: "Pulled up by a long tail" },
+    { label: "90th percentile", value: hrs(s.p90_h) },
+    { label: "Resolved within 4 hours", value: pct(s.within_4h_pct) },
+    { label: "Took more than 7 days", value: pct(s.over_7d_pct) },
+  ]);
+  $("#rs-reassign-sub").textContent = `Hours, by how many times the ticket changed hands · Spearman ρ = ${d.spearman_reassign_resolution}`;
+  columns($("#rs-reassign"), d.reassignments, {
+    value: "median_resolution_h", capLabels: true, fmt: v => fmt(v, 0) + "h", tick: v => fmt(v) + "h", xlabel: r => r.reassignments,
+    aria: "Median resolution by reassignments",
+    tip: r => `<b>${r.reassignments} reassignment${r.reassignments === "1" ? "" : "s"}</b><br><span class="k">Median resolution</span> ${hrs(r.median_resolution_h)}<br><span class="k">Breached</span> ${pct(r.sla_breach_pct)}<br><span class="k">Incidents</span> ${fmt(r.incidents)}`,
+    table: [{ key: "reassignments", label: "Reassignments" }, { key: "incidents", label: "Incidents", n: true, f: v => fmt(v) }, { key: "median_resolution_h", label: "Median h", n: true, f: v => fmt(v, 1) }, { key: "sla_breach_pct", label: "Breach %", n: true, f: v => fmt(v, 1) }],
+  });
+  hbars($("#rs-cats"), d.slowest_categories, {
+    label: "category", value: "median_resolution_h", fmt: v => fmt(v, 0) + " h", aria: "Slowest categories",
+    tip: r => `<b>${esc(r.category)}</b><br><span class="k">Median resolution</span> ${hrs(r.median_resolution_h)}<br><span class="k">Incidents</span> ${fmt(r.incidents)}`,
+    table: [{ key: "category", label: "Category" }, { key: "incidents", label: "Incidents", n: true, f: v => fmt(v) }, { key: "median_resolution_h", label: "Median h", n: true, f: v => fmt(v, 1) }],
+  });
+  heatmap($("#rs-heat"), d.heatmap);
+}
+
+async function loadSla() {
+  const d = await get("/dashboard/sla"), tot = d.met + d.missed;
+  $("#sla-split-sub").textContent = `${fmt(tot)} incidents`;
+  $("#sla-split").innerHTML = `
+    <div class="seg" role="img" aria-label="SLA met ${fmt(d.met)}, missed ${fmt(d.missed)}">
+      <div style="width:${d.met / tot * 100}%;background:var(--good)"></div>
+      <div style="width:${d.missed / tot * 100}%;background:var(--critical)"></div></div>
+    <div class="legend">
+      <span><i style="background:var(--good)"></i>✓ Met — ${fmt(d.met)} (${pct(d.met / tot * 100)})</span>
+      <span><i style="background:var(--critical)"></i>✕ Missed — ${fmt(d.missed)} (${pct(d.missed / tot * 100)})</span></div>`;
+  columns($("#sla-month"), d.monthly, {
+    value: "sla_breach_pct", max: 100, capLabels: true, fmt: pct, tick: v => v + "%",
+    xlabel: r => new Date(r.month + "-01T00:00").toLocaleDateString(undefined, { month: "short", year: "numeric" }),
+    aria: "SLA breach rate by month",
+    tip: r => `<b>${r.month}</b><br><span class="k">Breached</span> ${pct(r.sla_breach_pct)}<br><span class="k">Incidents</span> ${fmt(r.incidents)}`,
+    table: [{ key: "month", label: "Month" }, { key: "incidents", label: "Incidents", n: true, f: v => fmt(v) }, { key: "sla_breach_pct", label: "Breach %", n: true, f: v => fmt(v, 1) }],
+  });
+  hbars($("#sla-groups"), d.worst_groups, {
+    label: "assignment_group", value: "sla_breach_pct", max: 100, fmt: pct, labelWidth: 90, aria: "Worst assignment groups",
+    tip: r => `<b>${esc(r.assignment_group)}</b><br><span class="k">Breached</span> ${pct(r.sla_breach_pct)}<br><span class="k">Incidents</span> ${fmt(r.incidents)}`,
+    table: [{ key: "assignment_group", label: "Group" }, { key: "incidents", label: "Incidents", n: true, f: v => fmt(v) }, { key: "sla_breach_pct", label: "Breach %", n: true, f: v => fmt(v, 1) }],
+  });
+  hbars($("#sla-cats"), d.categories, {
+    label: "category", value: "sla_breach_pct", max: 100, fmt: pct, aria: "Breach rate by category",
+    tip: r => `<b>${esc(r.category)}</b><br><span class="k">Breached</span> ${pct(r.sla_breach_pct)}<br><span class="k">Incidents</span> ${fmt(r.incidents)}<br><span class="k">Median resolution</span> ${hrs(r.median_resolution_h)}`,
+    table: [{ key: "category", label: "Category" }, { key: "incidents", label: "Incidents", n: true, f: v => fmt(v) }, { key: "sla_breach_pct", label: "Breach %", n: true, f: v => fmt(v, 1) }],
+  });
+}
+
+const BAND = { low: ["--good", "Low"], medium: ["--warning", "Medium"], high: ["--critical", "High"] };
+async function loadPredictive() {
+  const d = await get("/dashboard/predictive");
+  $("#pr-lede").textContent = `Out-of-sample predictions for ${fmt(d.test_tickets)} tickets opened on or after ${d.test_start}. The models never saw these tickets during training.`;
+  tiles($("#pr-tiles"), [
+    { label: "Test-period tickets", value: fmt(d.test_tickets) },
+    { label: "Actual breach rate", value: pct(d.base_rate_pct) },
+    { label: "Flagged high risk", value: fmt(d.high_risk), note: pct(d.high_risk / d.test_tickets * 100) + " of tickets" },
+  ]);
+  $("#pr-bands-sub").textContent = `Line = overall breach rate (${pct(d.base_rate_pct)}). Higher bands should breach more, and they do.`;
+  columns($("#pr-bands"), d.bands, {
+    value: "actual_breach_pct", max: Math.ceil(Math.max(...d.bands.map(b => b.actual_breach_pct), d.base_rate_pct) * 1.1 / 10) * 10,
+    capLabels: true, fmt: pct, tick: v => fmt(v) + "%", ref: d.base_rate_pct, refLabel: "overall",
+    color: r => css(BAND[r.band][0]), xlabel: r => BAND[r.band][1] + " risk", aria: "Actual breach rate by predicted risk band",
+    tip: r => `<b>${BAND[r.band][1]} risk</b><br><span class="k">Actually breached</span> ${pct(r.actual_breach_pct)}<br><span class="k">Tickets</span> ${fmt(r.tickets)}`,
+    table: [{ key: "band", label: "Predicted band", f: v => BAND[v][1] }, { key: "tickets", label: "Tickets", n: true, f: v => fmt(v) }, { key: "actual_breach_pct", label: "Actual breach %", n: true, f: v => fmt(v, 1) }],
+  });
+  const nice = n => n.replace(/_/g, " ").replace("baseline prior", "baseline (always 'no breach')");
+  $("#pr-models").innerHTML = `<table><thead><tr><th>Model</th><th class="n">ROC-AUC</th><th class="n">PR-AUC</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th></tr></thead><tbody>${
+    d.comparison.map(m => `<tr class="${m.selected ? "sel" : ""}"><td>${esc(nice(m.model))}${m.selected ? " ✓ selected" : ""}</td>${
+      ["roc_auc", "pr_auc", "precision", "recall", "f1"].map(k => `<td class="n">${fmt(m[k], 3)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  $("#pr-top").innerHTML = `<table><thead><tr><th>Incident</th><th>Opened</th><th class="n">Priority</th><th>Category</th><th>Group</th><th class="n">Breach prob.</th><th class="n">Est. hours</th><th>Actually breached?</th></tr></thead><tbody>${
+    d.top_risk.map(r => `<tr><td>${esc(r.incident_id)}</td><td>${esc(r.opened_at)}</td><td class="n">${r.priority}</td><td>${esc(r.category)}</td><td>${esc(r.group)}</td><td class="n">${fmt(r.probability * 100, 1)}%</td><td class="n">${fmt(r.predicted_hours, 1)}</td><td>${r.actually_breached ? "✕ Yes" : "✓ No"}</td></tr>`).join("")}</tbody></table>`;
+}
+
+async function loadOptions() {
+  const d = await get("/dashboard/options");
+  for (const [k, vals] of Object.entries(d)) $("#opt-" + k).innerHTML = vals.map(v => `<option>${esc(v)}</option>`).join("");
+}
+$("#score-now").addEventListener("click", () => {
+  const n = new Date(), f = $("#score-form");
+  f.open_hour.value = n.getHours(); f.open_weekday.value = (n.getDay() + 6) % 7;
+});
+$("#score-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = new FormData(e.target), body = {};
+  for (const [k, v] of f) body[k] = ["priority", "impact", "urgency", "open_hour", "open_weekday"].includes(k) ? Number(v) : v;
+  $("#score-err").textContent = "";
+  try {
+    const r = await fetch("/api/v1/incidents/predict", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail?.[0]?.msg || d.detail || r.status);
+    const [c, label] = BAND[d.risk], p = d.sla_breach_probability * 100;
+    $("#score-result").innerHTML = `
+      <div class="tile"><div class="label">SLA breach probability</div><div class="value">${fmt(p, 1)}%</div>
+        <div class="meter" aria-hidden="true"><div class="fill" style="width:${p}%;background:var(${c})"></div><div class="thr" style="left:${d.threshold * 100}%"></div></div>
+        <div class="note">Black tick = high-risk threshold (${fmt(d.threshold * 100)}%)</div></div>
+      <div class="tile"><div class="label">Risk band</div><div class="value"><span class="badge"><i style="background:var(${c})"></i>${label}</span></div>
+        <div class="note">${d.risk === "high" ? "Worth watching from the start" : d.risk === "medium" ? "Some risk; review if it stalls" : "Unlikely to breach"}</div></div>
+      <div class="tile"><div class="label">Estimated resolution</div><div class="value">${hrs(d.estimated_resolution_hours)}</div>
+        <div class="note">A rough median; resolution time is hard to predict at intake</div></div>
+      <div class="tile"><div class="label">Model</div><div class="value" style="font-size:18px">${esc(d.model)}</div><div class="note">Trained on tickets before the test period</div></div>`;
+  } catch (err) { $("#score-err").textContent = "Couldn't score this ticket: " + err.message; }
+});
+
+/* ---------- tabs, theme, boot ---------- */
+const loaders = { overview: loadOverview, resolution: loadResolution, sla: loadSla, predictive: loadPredictive, score: loadOptions };
+const loaded = new Set();
+async function show(tab) {
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== tab);
+  history.replaceState(null, "", "#" + tab);
+  if (!loaded.has(tab)) {
+    loaded.add(tab);
+    try { await loaders[tab](); }
+    catch (err) { loaded.delete(tab); $("#" + tab).insertAdjacentHTML("afterbegin", `<p class="err">Couldn't load this page (${esc(err.message)}). Has the pipeline been run?</p>`); }
+  } else resizers.forEach(f => f());
+}
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
+$("#theme").addEventListener("click", () => {
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const cur = document.documentElement.dataset.theme || (dark ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
+  // Charts read colors at draw time, so redraw everything that's been loaded.
+  resizers.forEach(f => f());
+});
+show(location.hash.slice(1) in loaders ? location.hash.slice(1) : "overview");
+</script>
+</body>
+</html>
