@@ -5,6 +5,9 @@ An end-to-end analytics system built on a **real, anonymized ServiceNow incident
 star schema, answers operational questions with SQL, and predicts **SLA-breach risk**
 and **resolution time** with leakage-safe models served through a REST API.
 
+**🔗 Live demo: [it-incident-sla-breach-prediction.onrender.com](https://it-incident-sla-breach-prediction.onrender.com)**
+(free hosting: if the app has been idle, the first load takes up to a minute while it wakes up)
+
 ```
 UCI ServiceNow event log (CSV)
         │  ingest.py        parse "?" nulls, timestamps, ordinals; de-duplicate
@@ -175,6 +178,14 @@ Mac) and [`dashboard/README.md`](dashboard/README.md) (Power BI Desktop).
 - Among categories with ≥200 incidents, the breach rate ranges from 8.9% to 74.1%.
 - Intake peaks at 09:00. 99% of tickets arrive by phone.
 - 2,629 incidents "ping-pong", returning to a group they had already left (`sql/analytics.sql` Q9).
+
+## Hosting
+
+The live demo runs on Render's free plan from the main `Dockerfile`: the pipeline runs
+during the image build, so the single container ships with the SQLite warehouse, trained
+models and dashboard data, and serves on the port the platform assigns (`$PORT`). If the
+app ever starts without data, it runs the pipeline in the background on first start
+(disable with `INCIDENTIQ_AUTO_PIPELINE=0`). It runs within the free plan's 512 MB of memory.
 
 ## Quick start
 
