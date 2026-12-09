@@ -5,9 +5,14 @@ Tests never need the real 46 MB dataset, so CI stays fast and offline.
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import pandas as pd
 import pytest
+
+# never start the background pipeline (it downloads the real dataset) from tests
+os.environ.setdefault("INCIDENTIQ_AUTO_PIPELINE", "0")
 
 RAW_COLUMNS = [
     "number", "incident_state", "active", "reassignment_count", "reopen_count",

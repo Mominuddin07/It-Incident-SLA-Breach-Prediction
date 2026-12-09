@@ -6,6 +6,9 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
+import threading
 import time
 from contextlib import asynccontextmanager
 from functools import lru_cache
@@ -101,9 +104,30 @@ def predict_resolution(inc: IncidentIn) -> ResolutionOut:
                          model=b["model_name"])
 
 
+def _bootstrap() -> None:
+    """Run the pipeline in the background when the app starts with no data or models.
+
+    Lets the service work on hosts that only run `pip install` + `uvicorn` (no separate
+    pipeline step). Disable with INCIDENTIQ_AUTO_PIPELINE=0.
+    """
+    app.state.pipeline = "running"
+    try:
+        from incidentiq import pipeline
+
+        code = pipeline.main([])
+        app.state.pipeline = "done" if code == 0 else "failed"
+    except Exception:  # pragma: no cover - logged and surfaced via /health
+        logging.getLogger("incidentiq.api").exception("Background pipeline failed")
+        app.state.pipeline = "failed"
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     app.state.started = time.time()
+    app.state.pipeline = "not needed"
+    missing = not (config.ARTIFACTS_DIR / "sla_creation.joblib").exists()
+    if missing and os.getenv("INCIDENTIQ_AUTO_PIPELINE", "1") != "0":
+        threading.Thread(target=_bootstrap, daemon=True).start()
     yield
 
 
@@ -140,6 +164,7 @@ def health() -> dict:
         db = f"error: {exc.__class__.__name__}"
     return {"status": "ok" if db == "ok" and all(models.values()) else "degraded",
             "database": db, "models": models,
+            "pipeline": getattr(app.state, "pipeline", "unknown"),
             "uptime_s": round(time.time() - getattr(app.state, "started", time.time()), 1)}
 
 
